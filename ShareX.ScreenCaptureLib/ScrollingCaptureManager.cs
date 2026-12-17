@@ -214,11 +214,20 @@ namespace ShareX.ScreenCaptureLib
 
         public async Task<bool> SelectWindowAsync()
         {
-            // Window detection must stay on to select a window to scroll, so only the active monitor setting is taken from the user's region capture options.
-            RegionCaptureOptions selectionOptions = new RegionCaptureOptions()
-            {
-                ActiveMonitorMode = regionCaptureOptions != null && regionCaptureOptions.ActiveMonitorMode
-            };
+            // Window detection must stay on to select a window to scroll, and the selection is a single
+            // quick drag, so those are forced. Everything else is the user's own region capture setup:
+            // the magnifier, crosshair, info panel and dimming are the same controls the user configured
+            // for region capture and should look the same here.
+            RegionCaptureOptions selectionOptions = regionCaptureOptions?.Copy() ?? new RegionCaptureOptions();
+            selectionOptions.DetectWindows = true;
+            selectionOptions.DetectControls = true;
+            selectionOptions.QuickCapture = true;
+            // The selection only returns a rectangle, so the region actions the user set up for region
+            // capture (fullscreen, active monitor, capture last region) would end the scrolling capture.
+            selectionOptions.RegionCaptureActionRightClick = RegionCaptureAction.RemoveShapeCancelCapture;
+            selectionOptions.RegionCaptureActionMiddleClick = RegionCaptureAction.SwapToolType;
+            selectionOptions.RegionCaptureActionX1Click = RegionCaptureAction.CaptureFullscreen;
+            selectionOptions.RegionCaptureActionX2Click = RegionCaptureAction.CaptureActiveMonitor;
 
             var selection = await RegionCaptureTasks.GetRectangleRegionAsync(selectionOptions);
             if (selection == null)
