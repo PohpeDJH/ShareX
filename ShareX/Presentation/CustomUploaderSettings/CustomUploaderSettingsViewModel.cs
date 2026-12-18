@@ -532,7 +532,10 @@ public sealed class CustomUploaderSettingsViewModel : CustomUploaderNotifyObject
         CustomUploaderEditorItem editor = new(item);
         editor.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(CustomUploaderEditorItem.Title) or nameof(CustomUploaderEditorItem.HostName))
+            // The list rows are bound to Title and HostName and update themselves. Rebuilding FilteredUploaders resets
+            // the list selection, so only do it when editing moves this uploader in or out of the search results.
+            if (e.PropertyName is (nameof(CustomUploaderEditorItem.Title) or nameof(CustomUploaderEditorItem.HostName)) &&
+                FilteredUploaders.Contains(editor) != MatchesFilter(editor))
             {
                 ApplyFilter();
             }
@@ -540,20 +543,19 @@ public sealed class CustomUploaderSettingsViewModel : CustomUploaderNotifyObject
         return editor;
     }
 
-    private void ApplyFilter(bool updateSelection = true)
+    private bool MatchesFilter(CustomUploaderEditorItem editor)
     {
         string query = SearchText.Trim();
-        IEnumerable<CustomUploaderEditorItem> matches = Uploaders;
-        if (!string.IsNullOrEmpty(query))
-        {
-            matches = matches.Where(x =>
-                x.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
-                x.HostName.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
-                x.RequestURL.Contains(query, StringComparison.CurrentCultureIgnoreCase));
-        }
+        return string.IsNullOrEmpty(query) ||
+            editor.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+            editor.HostName.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+            editor.RequestURL.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+    }
 
+    private void ApplyFilter(bool updateSelection = true)
+    {
         FilteredUploaders.Clear();
-        foreach (CustomUploaderEditorItem editor in matches) FilteredUploaders.Add(editor);
+        foreach (CustomUploaderEditorItem editor in Uploaders.Where(MatchesFilter)) FilteredUploaders.Add(editor);
 
         if (updateSelection && (SelectedUploader == null || !FilteredUploaders.Contains(SelectedUploader)))
         {
